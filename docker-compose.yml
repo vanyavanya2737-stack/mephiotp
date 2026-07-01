@@ -1,0 +1,69 @@
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: otp_postgres
+    environment:
+      POSTGRES_DB: otp_db
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d otp_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: otp_mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  smppsim:
+    image: eagafonov/smppsim:latest
+    container_name: otp_smppsim
+    ports:
+      - "2775:2775"
+      - "8884:8884"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: otp_app
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/otp_db
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS}
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      EMAIL_USERNAME: otp@otp-service.local
+      EMAIL_FROM: otp@otp-service.local
+      SMPP_HOST: smppsim
+      SMPP_PORT: 2775
+      SMPP_SYSTEM_ID: smppclient1
+      SMPP_PASSWORD: password
+      SMPP_SYSTEM_TYPE: OTP
+      SMPP_SOURCE_ADDR: OTPService
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+      smppsim:
+        condition: service_started
+
+volumes:
+  postgres_data:

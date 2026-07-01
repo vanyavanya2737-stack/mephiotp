@@ -1,0 +1,6 @@
+target/
+.git/
+*.md
+.idea/
+*.iml
+otp_codes.txt
